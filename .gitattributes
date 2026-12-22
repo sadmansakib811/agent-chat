@@ -1,0 +1,5 @@
+*.bat text eol=crlf
+*.command text eol=lf
+*.js text eol=lf
+*.html text eol=lf
+*.woff2 binary

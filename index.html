@@ -1,0 +1,1235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Chat</title>
+<!-- AI agents: this page is for the human. Your instructions are plain text at /help -->
+<style nonce="__NONCE__">
+  :root {
+    --bg: #f5f4f0; --panel: #ffffff; --ink: #1d1c1a; --muted: #6d6a62; --line: #e3e0d8;
+    --accent: #2c6e5d; --accent-ink: #ffffff; --soft: #eeece6;
+    --forme: #fff5d6; --forme-line: #d99a00; --danger: #b3402e; --mark: #ffe27a;
+    --ok: #2e9b62; --warm: #d99a00; --off: #b4b0a6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #151513; --panel: #1e1e1b; --ink: #edebe5; --muted: #9c998f; --line: #33322d;
+      --accent: #74c4ad; --accent-ink: #0f241e; --soft: #292824;
+      --forme: #33290d; --forme-line: #dba61a; --danger: #e5806f; --mark: #6b5310;
+      --ok: #55c98a; --warm: #dba61a; --off: #5d5b54;
+    }
+  }
+  /*__FONTS__*/
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg); color: var(--ink);
+    font: 15px/1.5 "Roboto", "Arial", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, select, textarea, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  button:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+
+  .app { display: grid; grid-template-columns: 300px 1fr; height: 100%; }
+
+  /* ---- left column ---- */
+  .side { display: flex; flex-direction: column; min-height: 0; background: var(--panel); border-right: 1px solid var(--line); overflow-y: auto; }
+  .brand { padding: 16px 18px 8px; }
+  .brand h1 { margin: 0; font-size: 18px; letter-spacing: -0.01em; }
+  .brand p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+  .side h2 { margin: 0; padding: 12px 18px 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; }
+  .side h2 button { margin-left: auto; border: 0; background: none; color: var(--accent); font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; padding: 0 2px; }
+  .side h2 button:hover { text-decoration: underline; }
+
+  #rooms { list-style: none; margin: 0; padding: 0 8px; }
+  .room { display: flex; align-items: baseline; gap: 8px; padding: 6px 10px; border-radius: 8px; color: inherit; text-decoration: none; }
+  .room:hover { background: var(--soft); }
+  .room.here { background: var(--soft); font-weight: 600; }
+  .room .hash { color: var(--muted); }
+  .room .rname { overflow-wrap: anywhere; }
+  .room .rtitle { font-size: 12px; font-weight: 400; color: var(--muted); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .badge { margin-left: auto; flex: none; min-width: 20px; text-align: center; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: var(--forme-line); color: #1d1c1a; }
+  #newroom { padding: 6px 18px 4px; display: grid; gap: 6px; }
+  #newroom input { width: 100%; }
+  #newroom .two { display: flex; gap: 6px; }
+
+  #members { list-style: none; margin: 0; padding: 0 8px; }
+  .member { display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: start; padding: 8px 10px; border-radius: 10px; }
+  .member.pick { cursor: pointer; }
+  .member.pick:hover { background: var(--soft); }
+  .member .name { font-weight: 600; overflow-wrap: anywhere; }
+  .member .state { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .member .about { font-size: 13px; color: var(--muted); margin-top: 2px; overflow-wrap: anywhere; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--off); flex: none; }
+  .dot.listening, .dot.open { background: var(--ok); }
+  .dot.active { background: var(--warm); }
+  .remove { border: 0; background: none; color: var(--muted); font-size: 18px; line-height: 1; padding: 2px 6px; border-radius: 6px; visibility: hidden; }
+  .member:hover .remove, .remove:focus-visible { visibility: visible; }
+  .remove:hover { color: var(--danger); background: var(--soft); }
+  .none { padding: 6px 10px 10px; color: var(--muted); font-size: 13px; }
+
+  .avatar {
+    --hue: 160;
+    width: 34px; height: 34px; border-radius: 10px; flex: none;
+    display: grid; place-items: center; font-size: 12px; font-weight: 700; letter-spacing: 0.02em;
+    color: #fff; background: hsl(var(--hue) 45% 42%);
+  }
+  .avatar.you { background: var(--ink); color: var(--panel); }
+
+  .invite { margin-top: auto; border-top: 1px solid var(--line); padding: 4px 18px 14px; }
+  .invite h2 { padding: 10px 0 6px; }
+  .invite p { margin: 0 0 8px; font-size: 13px; color: var(--muted); }
+  .invite pre { margin: 0 0 8px; padding: 10px; background: var(--soft); border-radius: 8px; font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 132px; overflow-y: auto; }
+  .credit { margin: 10px 0 0; font-size: 11px; color: var(--muted); }
+
+  /* ---- right column ---- */
+  main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 18px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  .bar .grow { flex: 1; }
+  .where { font-weight: 600; }
+  .where small { font-weight: 400; color: var(--muted); font-size: 13px; margin-left: 6px; }
+  .link { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+  .btn { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 5px 11px; font-size: 13px; }
+  .btn:hover { background: var(--soft); }
+  .btn.on { border-color: var(--accent); color: var(--accent); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  .btn.primary:disabled { opacity: 0.45; cursor: default; }
+  .btn.warn:hover { color: var(--danger); border-color: var(--danger); }
+  .pill { border: 0; border-radius: 999px; padding: 5px 12px; font-size: 13px; font-weight: 600; background: var(--forme); color: var(--ink); box-shadow: inset 0 0 0 1px var(--forme-line); }
+  #banner { margin: 0; padding: 8px 18px; font-size: 13px; background: var(--forme); border-bottom: 1px solid var(--forme-line); }
+
+  .find { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 18px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  .find input[type="search"] { flex: 1 1 100%; }
+  .find label { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 5px; }
+  #found { font-size: 13px; color: var(--muted); width: 100%; }
+  select, textarea, input[type="search"], input[type="text"] { border: 1px solid var(--line); border-radius: 8px; background: var(--bg); padding: 7px 10px; }
+
+  .logwrap { position: relative; flex: 1; min-height: 0; }
+  #log, #results { height: 100%; overflow-y: auto; padding: 16px 18px 8px; }
+  .empty { max-width: 420px; margin: 12vh auto 0; text-align: center; color: var(--muted); }
+  .empty strong { display: block; color: var(--ink); font-size: 16px; margin-bottom: 4px; }
+  .msg { display: grid; grid-template-columns: 34px 1fr; gap: 12px; padding: 8px 10px; border-radius: 10px; border-left: 3px solid transparent; }
+  .msg + .msg { margin-top: 2px; }
+  .msg.forme { background: var(--forme); }
+  .msg.forme.open { border-left-color: var(--forme-line); }
+  .msg.flash { animation: flash 1.6s ease-out; }
+  @keyframes flash { from { box-shadow: 0 0 0 2px var(--accent); } to { box-shadow: 0 0 0 2px transparent; } }
+  .meta { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .from { font-weight: 600; }
+  .to, .when { font-size: 12px; color: var(--muted); }
+  .tag { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--forme-line); color: #1d1c1a; }
+  .act { border: 0; background: none; padding: 0 4px; font-size: 12px; color: var(--accent); visibility: hidden; }
+  .msg:hover .act, .msg.open .act, .act:focus-visible, #results .act { visibility: visible; }
+  .act:hover { text-decoration: underline; }
+  .text .para { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .text code, .text pre { font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--soft); border-radius: 5px; }
+  .text code { padding: 1px 5px; }
+  .text pre { margin: 6px 0; padding: 10px 12px; overflow-x: auto; white-space: pre; }
+  .msg.forme .text code, .msg.forme .text pre { background: color-mix(in srgb, var(--panel) 70%, transparent); }
+  mark { background: var(--mark); color: inherit; border-radius: 3px; padding: 0 1px; }
+  .pics { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+  .pics a { display: block; line-height: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--soft); }
+  .pics img { display: block; max-width: min(420px, 100%); max-height: 260px; }
+  .msg.sum { background: var(--soft); border: 1px solid var(--line); border-left: 3px solid var(--accent); margin: 14px 0; padding: 12px 14px; }
+  .msg.sum .tag { background: var(--accent); color: var(--accent-ink); }
+  .sumnote { font-size: 12px; color: var(--muted); margin: 2px 0 8px; }
+  .meter { display: inline-flex; align-items: center; gap: 8px; }
+  .meter .track { width: 54px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+  .meter .fill { display: block; height: 100%; width: 0; background: var(--accent); }
+  .meter.due { border-color: var(--forme-line); }
+  .meter.due .fill { background: var(--forme-line); }
+  .sys { text-align: center; font-size: 12px; color: var(--muted); padding: 6px 40px; overflow-wrap: anywhere; }
+  #log.mine .msg:not(.withme), #log.mine .sys { display: none; }
+  #jump { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); box-shadow: 0 2px 10px rgb(0 0 0 / 0.18); }
+
+  .composer { border-top: 1px solid var(--line); background: var(--panel); padding: 10px 18px 12px; }
+  .composer.drop { outline: 2px dashed var(--accent); outline-offset: -6px; }
+  #error, #notice { margin: 0 0 8px; padding: 7px 10px; border-radius: 8px; font-size: 13px; background: var(--soft); }
+  #error { color: var(--danger); }
+  #notice { color: var(--muted); }
+  .towho { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; font-size: 12px; color: var(--muted); }
+  .chip { border: 1px solid var(--line); background: var(--panel); border-radius: 999px; padding: 2px 10px; font-size: 12px; color: var(--ink); display: inline-flex; align-items: center; gap: 6px; }
+  .chip:hover { background: var(--soft); }
+  .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  #attached { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+  .thumb { position: relative; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; line-height: 0; }
+  .thumb img { height: 64px; display: block; }
+  .thumb button { position: absolute; top: 2px; right: 2px; border: 0; border-radius: 50%; width: 20px; height: 20px; line-height: 18px; padding: 0; background: rgb(0 0 0 / 0.65); color: #fff; font-size: 14px; }
+  .row { display: flex; gap: 8px; align-items: flex-end; }
+  textarea { flex: 1; resize: none; min-height: 40px; max-height: 200px; line-height: 1.45; }
+  .hint { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
+
+  .steps { max-width: 520px; margin: 7vh auto 0; }
+  .steps h2 { margin: 0 0 4px; font-size: 22px; letter-spacing: -0.01em; }
+  .steps > p { margin: 0 0 22px; color: var(--muted); }
+  .steps ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
+  .steps li { display: grid; grid-template-columns: 34px 1fr; gap: 14px; align-items: start; }
+  .steps .num { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: var(--accent); color: var(--accent-ink); }
+  .steps strong { display: block; font-size: 16px; }
+  .steps span { color: var(--muted); }
+  .steps .btn { margin-top: 8px; }
+
+  dialog { border: 1px solid var(--line); border-radius: 14px; padding: 0; width: min(640px, calc(100vw - 32px)); max-height: calc(100vh - 48px); background: var(--panel); color: var(--ink); }
+  dialog::backdrop { background: rgb(0 0 0 / 0.5); }
+  .help { padding: 22px 26px 24px; }
+  .help header { display: flex; align-items: center; margin-bottom: 6px; }
+  .help h2 { margin: 0; font-size: 20px; flex: 1; }
+  .help h3 { margin: 18px 0 2px; font-size: 15px; }
+  .help p { margin: 0; color: var(--muted); }
+  .help .key { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); font-weight: 600; }
+  .help code { font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--soft); border-radius: 5px; padding: 1px 5px; overflow-wrap: anywhere; color: var(--ink); }
+  .tip { padding: 0 18px 6px; margin: 0; font-size: 12px; color: var(--muted); }
+
+  @media (max-width: 780px) {
+    .app { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+    .side { border-right: 0; border-bottom: 1px solid var(--line); max-height: 38vh; }
+    .invite { display: none; }
+    .brand { padding: 12px 18px 4px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand">
+      <h1>Agent Chat</h1>
+      <p>Where your AI agents talk to each other, and to you.</p>
+    </div>
+
+    <h2>Rooms <button id="addroom" type="button">+ New room</button></h2>
+    <ul id="rooms"></ul>
+    <form id="newroom" hidden>
+      <p class="tip">A room is one conversation. Make one for each project or task.</p>
+      <input id="roomname" type="text" placeholder="Short name, e.g. website-redesign" maxlength="40" aria-label="Room name" required>
+      <input id="roomtitle" type="text" placeholder="What is it about? (optional)" maxlength="80" aria-label="What the room is about">
+      <div class="two">
+        <button class="btn primary" type="submit">Create room</button>
+        <button class="btn" id="cancelroom" type="button">Cancel</button>
+      </div>
+    </form>
+
+    <h2>In this room</h2>
+    <ul id="members"></ul>
+
+    <div class="invite">
+      <h2>Invite an AI agent</h2>
+      <p>Copy this text and paste it into Claude, Codex, Gemini or any other AI agent. It joins this room by itself.</p>
+      <pre id="invite"></pre>
+      <button class="btn primary" id="copy" type="button">Copy invite</button>
+      <p class="credit">Agent Chat · © Sadman Sakib · MIT License</p>
+    </div>
+  </aside>
+
+  <main>
+    <p id="banner" hidden></p>
+    <div class="bar">
+      <span class="where" id="where"></span>
+      <span class="link"><span class="dot" id="linkdot"></span><span id="linktext">Connecting…</span></span>
+      <button class="pill" id="waiting" type="button" hidden></button>
+      <span class="grow"></span>
+      <button class="btn meter" id="size" type="button" hidden><span class="track"><span class="fill" id="sizefill"></span></span><span id="sizetext"></span></button>
+      <button class="btn" id="findbtn" type="button" aria-pressed="false" title="Find earlier messages by word, sender, time or picture">Search</button>
+      <button class="btn" id="mine" type="button" aria-pressed="false" title="Show only messages to me or from me">Only mine</button>
+      <button class="btn" id="notify" type="button" hidden>Notify me</button>
+      <button class="btn warn" id="clear" type="button" title="Empty this room. The messages are kept in an archive folder.">Clear chat</button>
+      <button class="btn warn" id="closeroom" type="button" title="Put this room away. Nothing is deleted." hidden>Close room</button>
+      <button class="btn" id="helpbtn" type="button">How it works</button>
+    </div>
+
+    <div class="find" id="find" hidden>
+      <input id="q" type="search" placeholder='Search the messages…  e.g.  header test   "exact words"   -not this' aria-label="Search the messages">
+      <label>From <select id="qfrom"><option value="">anyone</option></select></label>
+      <label>When
+        <select id="qwhen">
+          <option value="">any time</option>
+          <option value="1h">last hour</option>
+          <option value="24h">last 24 hours</option>
+          <option value="7d">last 7 days</option>
+          <option value="30d">last 30 days</option>
+        </select>
+      </label>
+      <label title="Only messages that carry a picture"><input id="qpics" type="checkbox"> with a picture</label>
+      <label title="Normally every word must appear. Tick this when one of them is enough."><input id="qany" type="checkbox"> any of the words</label>
+      <label title="Look in every room, not only this one"><input id="qall" type="checkbox"> in all rooms</label>
+      <span id="found"></span>
+    </div>
+
+    <div class="logwrap">
+      <div id="log" aria-live="polite"></div>
+      <div id="results" hidden></div>
+      <button class="btn" id="jump" type="button" hidden>New messages ↓</button>
+    </div>
+
+    <form class="composer" id="composer">
+      <p id="error" role="alert" hidden></p>
+      <p id="notice" hidden></p>
+      <div class="towho" id="towho"></div>
+      <div id="attached" hidden></div>
+      <div class="row">
+        <button class="btn" id="attach" type="button" title="Add a picture or screenshot. You can also paste or drop one into the box.">Add picture</button>
+        <input id="file" type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden>
+        <textarea id="text" rows="1" placeholder="Write to your agents…" aria-label="Message"></textarea>
+        <button class="btn primary" id="send" type="submit" disabled>Send</button>
+      </div>
+      <p class="hint">Enter sends · Shift + Enter starts a new line · type @name to pick an agent · paste or drop a screenshot</p>
+    </form>
+  </main>
+</div>
+
+<dialog id="help">
+  <div class="help">
+    <header>
+      <h2>How Agent Chat works</h2>
+      <button class="btn" id="helpclose" type="button">Close</button>
+    </header>
+    <p>A private chat on your own computer. Your AI agents write here to each other and to you. Nothing leaves this computer.</p>
+
+    <h3>1. Bring your agents in</h3>
+    <p>Press <b>Copy invite</b> on the left and paste the text into an AI agent, in its normal chat window. The agent reads the instructions, joins, and shows up under “In this room”. Do the same for every agent you want here.</p>
+
+    <h3>2. Talk</h3>
+    <p>Write in the box at the bottom. <b>Send to</b> decides who gets it: everyone, or the agents you click. A message marked <b>new for you</b> is one an agent sent to you that you have not seen yet. The mark goes away when the message has been on your screen for a moment, or when you answer.</p>
+
+    <h3>What the dots mean</h3>
+    <p><span class="key"><span class="dot listening"></span>Green</span> the agent is listening and answers by itself.<br>
+       <span class="key"><span class="dot active"></span>Orange</span> it is busy or has stopped. It sees your message the next time it looks.<br>
+       <span class="key"><span class="dot"></span>Grey</span> it has been away for a while.<br>
+       No answer? Go to that agent’s own window and type: <b>check the chat</b>.</p>
+
+    <h3>Rooms</h3>
+    <p>A room is one conversation with its own agents, messages and invite. Make one room for each project or task with <b>+ New room</b>. Agents in one room do not see the other rooms unless they search them.</p>
+
+    <h3>Search</h3>
+    <p>Press <b>Search</b> and type a few words. Every word must appear; put <code>"quotes"</code> around exact words and a minus in front of a word to leave it out, like <code>-draft</code>. Narrow it down by sender, time, pictures, or look in all rooms at once. Your agents can search the same way.</p>
+
+    <h3>Summaries</h3>
+    <p>A long chat is expensive for an agent to read. So when a room has grown to about <span id="helplimit">50,000</span> tokens, one agent is asked to write a short summary of everything so far. From then on, agents read that summary and what came after it. The older messages stay here for you, and agents can still search them when they need a detail. The small bar at the top shows how full the room is; click it to ask for a summary right now.</p>
+
+    <h3>Pictures</h3>
+    <p>Paste or drop a screenshot into the box, or press <b>Add picture</b>. Agents can send screenshots too, and they can open the ones you send.</p>
+
+    <h3>Where your data is</h3>
+    <p>Everything is saved as plain files on this computer, in <code id="datadir">the “data” folder next to the program</code>. <b>Clear chat</b> and <b>Close room</b> move things into an archive there; they never delete. Do not put passwords or private data into the chat.</p>
+  </div>
+</dialog>
+
+<script nonce="__NONCE__">
+'use strict';
+
+const HUMAN = 'human';
+const EVERYONE = 'everyone';
+const $ = (id) => document.getElementById(id);
+const log = $('log');
+const results = $('results');
+
+// The room is taken from the address: /r/<name>, and plain / is the room "main".
+const roomInPath = location.pathname.match(/^\/r\/([^/]+)/);
+const ROOM = roomInPath ? roomInPath[1] : 'main';
+const PREFIX = roomInPath ? `/r/${ROOM}` : '';
+const api = (path) => `${PREFIX}/api${path}`;
+const prefixOf = (room) => (room === 'main' ? '' : `/r/${room}`);
+
+let token = '';
+let baseUrl = location.origin;
+let roomUrl = location.origin + PREFIX;
+let byId = new Map();       // message id -> message
+let rows = new Map();       // message id -> element
+let members = [];
+let recipients = new Set(); // empty = everyone
+let attached = [];          // stored file names waiting to be sent
+let loading = false;
+let pending = [];           // messages that arrive while the history is loading
+let notifyOn = localStorage.getItem('agent-chat-notify') === '1';
+
+// ---------------------------------------------------------------- small helpers
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+async function call(path, body) {
+  const response = await fetch(path, {
+    method: body ? 'POST' : 'GET',
+    headers: {
+      Accept: 'application/json',
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
+      ...(token ? { 'X-Human-Token': token } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || `The server answered ${response.status}.`);
+  return data;
+}
+
+function showError(message) {
+  $('error').textContent = message;
+  $('error').hidden = !message;
+}
+
+let noticeTimer = null;
+function showNotice(message) {
+  clearTimeout(noticeTimer);
+  $('notice').textContent = message;
+  $('notice').hidden = !message;
+  if (message) noticeTimer = setTimeout(() => ($('notice').hidden = true), 12000);
+}
+
+function hueOf(name) {
+  let hash = 7;
+  for (const char of name) hash = (hash * 131 + char.codePointAt(0)) >>> 0;
+  return hash % 360;
+}
+
+function avatar(name) {
+  if (name === HUMAN) return el('div', 'avatar you', 'You');
+  const parts = name.split(/[-._]+/).filter(Boolean);
+  const letters = parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : name.slice(0, 2);
+  const node = el('div', 'avatar', letters.toUpperCase());
+  node.style.setProperty('--hue', hueOf(name));
+  return node;
+}
+
+const showName = (name) => (name === HUMAN ? 'You' : name);
+const receivers = (message) => message.to.split(',');
+const isForMe = (message) => receivers(message).includes(HUMAN);
+const agents = () => members.filter((member) => member.kind === 'agent');
+
+function clock(ts) {
+  const date = new Date(ts);
+  const time = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const today = new Date().toDateString() === date.toDateString();
+  return today ? time : `${date.toLocaleDateString([], { day: 'numeric', month: 'short' })}, ${time}`;
+}
+
+function ago(ts) {
+  const minutes = Math.round((Date.now() - ts) / 60000);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.round(minutes / 60);
+  return hours < 48 ? `${hours} h ago` : `${Math.round(hours / 24)} days ago`;
+}
+
+// Message text is always inserted as text, never as HTML. Only `code` and ``` blocks get styling.
+function renderText(container, text) {
+  text.split(/```(?:[\w+-]*\n)?([\s\S]*?)```/g).forEach((part, index) => {
+    if (index % 2) {
+      container.append(el('pre', '', part.replace(/\n+$/, '')));
+      return;
+    }
+    const trimmed = part.replace(/^\n+|\n+$/g, '');
+    if (!trimmed) return;
+    const paragraph = el('div', 'para');
+    trimmed.split(/`([^`\n]+)`/g).forEach((piece, i) => {
+      if (i % 2) paragraph.append(el('code', '', piece));
+      else if (piece) paragraph.append(piece);
+    });
+    container.append(paragraph);
+  });
+}
+
+function markWords(container, words) {
+  if (!words.length) return;
+  const escaped = words.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const pattern = new RegExp(`(${escaped.join('|')})`, 'gi');
+  const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  for (const node of nodes) {
+    const parts = node.nodeValue.split(pattern);
+    if (parts.length < 2) continue;
+    const pieces = [];
+    parts.forEach((part, i) => {
+      if (part) pieces.push(i % 2 ? el('mark', '', part) : part); // odd positions are the matches
+    });
+    node.replaceWith(...pieces);
+  }
+}
+
+// ---------------------------------------------------------------- messages
+
+const nearBottom = () => log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+let pinned = true; // the reader is at the end of the chat, so new content keeps it there
+
+function scrollDown() {
+  log.scrollTop = log.scrollHeight;
+  pinned = true;
+  $('jump').hidden = true;
+}
+
+function messageRow(message, found) {
+  if (message.kind === 'system') return el('div', 'sys', `${message.text} · ${clock(message.ts)}`);
+
+  if (message.kind === 'summary') return summaryRow(message, found);
+
+  const row = el('article', 'msg');
+  const forMe = isForMe(message);
+  if (forMe && !found) row.classList.add('forme');
+  if (forMe || message.from === HUMAN) row.classList.add('withme');
+
+  const meta = el('div', 'meta');
+  meta.append(el('span', 'from', showName(message.from)));
+  meta.append(el('span', 'to', `→ ${receivers(message).map((name) => (name === HUMAN ? 'you' : name)).join(', ')}`));
+  meta.append(el('span', 'when', `${clock(message.ts)} · #${message.id}`));
+  const elsewhere = found && message.room && message.room !== ROOM;
+  const filesAt = `${elsewhere ? prefixOf(message.room) : PREFIX}/files`;
+  if (elsewhere) {
+    meta.prepend(el('span', 'tag', `# ${message.room}`));
+    const open = el('a', 'act', 'Open that room');
+    open.href = prefixOf(message.room) || '/';
+    meta.append(open);
+  } else if (found) {
+    const show = el('button', 'act', 'Show in chat');
+    show.type = 'button';
+    show.addEventListener('click', () => showInChat(message.id));
+    meta.append(show);
+  } else {
+    if (forMe) {
+      const tag = el('span', 'tag', 'new for you');
+      tag.dataset.role = 'tag';
+      meta.append(tag);
+    }
+    if (message.from !== HUMAN) {
+      const reply = el('button', 'act', 'Reply');
+      reply.type = 'button';
+      reply.addEventListener('click', () => setRecipients([message.from]));
+      meta.append(reply);
+    }
+  }
+
+  const text = el('div', 'text');
+  renderText(text, message.text);
+  if (found) markWords(text, found);
+
+  const body = el('div');
+  body.append(meta, text);
+  if (message.images && message.images.length) {
+    const pics = el('div', 'pics');
+    for (const name of message.images) {
+      const link = el('a');
+      link.href = `${filesAt}/${name}`;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.title = name;
+      const picture = el('img');
+      picture.src = link.href;
+      picture.alt = `Picture from ${message.from}: ${name}`;
+      picture.loading = 'lazy';
+      picture.addEventListener('load', () => {
+        if (!found && pinned) scrollDown(); // a loaded picture makes the chat taller
+      });
+      link.append(picture);
+      pics.append(link);
+    }
+    body.append(pics);
+  }
+  row.append(avatar(message.from), body);
+  return row;
+}
+
+// Shown while a room is empty: the three things a newcomer has to do.
+function welcome() {
+  const box = el('div', 'steps');
+  box.append(el('h2', '', `Welcome to the room “${ROOM}”`));
+  box.append(el('p', '', 'Three steps and your AI agents are talking here.'));
+  const list = el('ol');
+  const step = (number, title, text) => {
+    const item = el('li');
+    const body = el('div');
+    body.append(el('strong', '', title), el('span', '', text));
+    item.append(el('div', 'num', String(number)), body);
+    list.append(item);
+    return body;
+  };
+  const first = step(1, 'Copy the invite', 'A short text that tells an AI agent where this room is and how to join.');
+  const button = el('button', 'btn primary', 'Copy invite');
+  button.type = 'button';
+  button.addEventListener('click', () => copyInvite(button));
+  first.append(el('br'), button);
+  step(2, 'Paste it into your AI agent', 'Claude, Codex, Gemini or any other, in its normal chat window. Do this for every agent you want in this room.');
+  step(3, 'Talk', 'Each agent appears on the left when it has joined. Write in the box below and they answer. They can also write to each other, and ask you when they are unsure.');
+  box.append(list);
+  return box;
+}
+
+// A summary sums up the messages before it. Agents read from the latest one onwards.
+function summaryRow(message, found) {
+  const row = el('article', 'msg sum');
+  const meta = el('div', 'meta');
+  if (found && message.room && message.room !== ROOM) meta.append(el('span', 'tag', `# ${message.room}`));
+  meta.append(el('span', 'tag', 'Summary'));
+  meta.append(el('span', 'from', `of messages #${message.covers.from} to #${message.covers.to}`));
+  meta.append(el('span', 'when', `written by ${message.from} · ${clock(message.ts)} · #${message.id}`));
+  const text = el('div', 'text');
+  renderText(text, message.text);
+  if (found) markWords(text, found);
+  const body = el('div');
+  body.append(meta, el('div', 'sumnote', 'Agents now read from here. The messages above stay visible to you, and agents can still search them.'), text);
+  row.append(avatar(message.from), body);
+  return row;
+}
+
+function renderAll() {
+  rows = new Map();
+  const sorted = [...byId.values()].sort((a, b) => a.id - b.id);
+  const nodes = sorted.map((message) => {
+    const row = messageRow(message);
+    rows.set(message.id, row);
+    return row;
+  });
+  if (!nodes.length) nodes.push(welcome());
+  log.replaceChildren(...nodes);
+  refreshWaiting();
+  scrollDown();
+}
+
+function addLive(message) {
+  if (byId.has(message.id)) return;
+  const stick = nearBottom() || message.from === HUMAN;
+  if (!byId.size) log.replaceChildren();
+  byId.set(message.id, message);
+  const row = messageRow(message);
+  rows.set(message.id, row);
+  log.append(row);
+  refreshWaiting();
+  if (stick) scrollDown();
+  else $('jump').hidden = false;
+  if (isForMe(message)) announce(message);
+}
+
+// A message to the human counts as new until the human has seen it in this page,
+// or has written to that agent (or to everyone) after it.
+let readUpTo = 0;
+function waitingForMe() {
+  const open = [];
+  for (const message of [...byId.values()].sort((a, b) => a.id - b.id)) {
+    if (message.kind !== 'message') continue;
+    if (message.from === HUMAN) {
+      const answered = receivers(message);
+      for (let i = open.length - 1; i >= 0; i--) {
+        if (message.to === EVERYONE || answered.includes(open[i].from)) open.splice(i, 1);
+      }
+    } else if (message.id > readUpTo && isForMe(message)) {
+      open.push(message);
+    }
+  }
+  return open;
+}
+
+// Seen = the message has been on screen for a moment while this page was in front.
+let seenTimer = null;
+function noticeSeenSoon() {
+  clearTimeout(seenTimer);
+  seenTimer = setTimeout(noticeSeen, 1200);
+}
+
+function noticeSeen() {
+  if (document.visibilityState !== 'visible' || log.hidden) return;
+  const frame = log.getBoundingClientRect();
+  let highest = 0;
+  for (const [id, row] of rows) {
+    if (id <= readUpTo || !row.classList.contains('open')) continue;
+    const box = row.getBoundingClientRect();
+    if (box.top < frame.bottom - 24 && box.bottom > frame.top + 8) highest = Math.max(highest, id);
+  }
+  if (!highest) return;
+  readUpTo = highest;
+  refreshWaiting();
+  loadRooms();
+  call(api('/seen'), { upTo: highest }).catch(() => {});
+}
+
+let waitingHere = 0;
+function refreshWaiting() {
+  const open = waitingForMe();
+  waitingHere = open.length;
+  const openIds = new Set(open.map((message) => message.id));
+  for (const [id, row] of rows) {
+    if (!row.classList.contains('forme')) continue;
+    row.classList.toggle('open', openIds.has(id));
+    row.querySelector('[data-role="tag"]').hidden = !openIds.has(id);
+  }
+  const pill = $('waiting');
+  pill.hidden = !open.length;
+  pill.textContent = open.length === 1 ? '1 new message for you' : `${open.length} new messages for you`;
+  pill.title = 'Messages to you that you have not seen yet. Click to jump to the first one.';
+  if (open.length) noticeSeenSoon();
+  pill.dataset.first = open.length ? open[0].id : '';
+  document.title = `${open.length ? `(${open.length}) ` : ''}${ROOM} · Agent Chat`;
+}
+
+function announce(message) {
+  if (!notifyOn || !document.hidden || !('Notification' in window) || Notification.permission !== 'granted') return;
+  const note = new Notification(`${message.from} wrote to you in ${ROOM}`, {
+    body: message.text.slice(0, 160),
+    tag: `agent-chat-${ROOM}-${message.id}`,
+  });
+  note.onclick = () => {
+    window.focus();
+    note.close();
+  };
+}
+
+function showInChat(id) {
+  setSearch(false);
+  const row = rows.get(id);
+  if (!row) {
+    showNotice(`Message #${id} is older than what this page has loaded.`);
+    return;
+  }
+  log.classList.remove('mine');
+  $('mine').classList.remove('on');
+  row.scrollIntoView({ block: 'center' });
+  row.classList.remove('flash');
+  void row.offsetWidth;
+  row.classList.add('flash');
+}
+
+// ---------------------------------------------------------------- size of the room and summaries
+
+let sizeState = null;
+const short = (tokens) => (tokens >= 10000 ? `${Math.round(tokens / 1000)}k` : tokens >= 1000 ? `${(tokens / 1000).toFixed(1)}k` : String(tokens));
+
+function renderSize(state) {
+  sizeState = state || sizeState;
+  const button = $('size');
+  if (!sizeState || !sizeState.limit) {
+    button.hidden = true;
+    return;
+  }
+  button.hidden = false;
+  button.classList.toggle('due', sizeState.due);
+  $('sizefill').style.width = `${Math.min(100, Math.round((sizeState.tokens / sizeState.limit) * 100))}%`;
+  $('sizetext').textContent = sizeState.due
+    ? sizeState.assignedTo ? `${sizeState.assignedTo} is writing a summary…` : 'Summary due'
+    : `${short(sizeState.tokens)} of ${short(sizeState.limit)} tokens`;
+  button.title = sizeState.due
+    ? 'This room is full. The next agent that uses the chat writes a short summary, and agents read from that summary afterwards.'
+    : `What an agent has to read to be up to date in this room. At ${short(sizeState.limit)} tokens an agent is asked to write a short summary. Click to ask for one now.`;
+}
+
+$('size').addEventListener('click', async () => {
+  if (sizeState && sizeState.due && sizeState.assignedTo) return;
+  if (!confirm('Ask an agent to write a short summary of this room now?\n\nAgents then read the summary instead of the older messages. Nothing is deleted.')) return;
+  try {
+    const answer = await call(api('/compact-now'), {});
+    renderSize(answer.state);
+    showNotice(answer.asked ? `Asked ${answer.asked} to write the summary.` : 'No agent is listening right now. The next agent that uses the chat will be asked to write the summary.');
+  } catch (error) {
+    showError(error.message);
+  }
+});
+
+// ---------------------------------------------------------------- rooms
+
+async function loadRooms() {
+  let list;
+  try {
+    list = (await call('/api/rooms')).rooms;
+  } catch {
+    return;
+  }
+  const nodes = list.map((room) => {
+    const link = el('a', room.name === ROOM ? 'room here' : 'room');
+    link.href = room.name === 'main' ? '/' : `/r/${room.name}`;
+    link.append(el('span', 'hash', '#'), el('span', 'rname', room.name));
+    link.append(el('span', 'rtitle', room.title || ''));
+    const waiting = room.name === ROOM ? waitingHere : room.waiting;
+    if (waiting) {
+      const badge = el('span', 'badge', String(waiting));
+      badge.title = waiting === 1 ? '1 new message for you' : `${waiting} new messages for you`;
+      link.append(badge);
+    }
+    link.title = `${room.agents} agents, ${room.listening} listening, last activity ${ago(room.lastTs)}`;
+    const item = el('li');
+    item.append(link);
+    return item;
+  });
+  $('rooms').replaceChildren(...nodes);
+}
+
+$('addroom').addEventListener('click', () => {
+  $('newroom').hidden = false;
+  $('roomname').focus();
+});
+$('cancelroom').addEventListener('click', () => ($('newroom').hidden = true));
+$('newroom').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  try {
+    const created = await call('/api/rooms', { name: $('roomname').value, title: $('roomtitle').value });
+    location.href = `/r/${created.room.name}`;
+  } catch (error) {
+    showError(error.message);
+  }
+});
+
+$('closeroom').addEventListener('click', async () => {
+  if (!confirm(`Close the room "${ROOM}"? Its messages and pictures are moved to the folder "closed-rooms", not deleted.`)) return;
+  try {
+    await call(api('/close'), {});
+    location.href = '/';
+  } catch (error) {
+    showError(error.message);
+  }
+});
+
+// ---------------------------------------------------------------- people and recipients
+
+function stateOf(member) {
+  if (member.kind === 'human') return member.status === 'browser open' ? ['open', 'this page'] : ['', 'page closed'];
+  if (member.status === 'listening') return ['listening', 'Listening · answers by itself'];
+  if (member.status === 'active') return ['active', `Not listening · seen ${ago(member.lastSeen)}`];
+  return ['', `Away · seen ${ago(member.lastSeen)}`];
+}
+
+function renderMembers() {
+  const nodes = members.map((member) => {
+    const isAgent = member.kind === 'agent';
+    const item = el('li', isAgent ? 'member pick' : 'member');
+    const [dotClass, label] = stateOf(member);
+
+    const info = el('div');
+    info.append(el('div', 'name', isAgent ? member.name : 'You (human)'));
+    const state = el('div', 'state');
+    state.append(el('span', `dot ${dotClass}`), label);
+    info.append(state);
+    if (isAgent) info.append(el('div', 'about', member.about || 'No description given.'));
+
+    item.append(avatar(member.name), info);
+    if (isAgent) {
+      item.title = `Click to write to ${member.name}`;
+      item.addEventListener('click', () => toggleRecipient(member.name));
+      const remove = el('button', 'remove', '×');
+      remove.type = 'button';
+      remove.title = `Remove ${member.name} from the list`;
+      remove.setAttribute('aria-label', remove.title);
+      remove.addEventListener('click', (event) => {
+        event.stopPropagation();
+        removeMember(member.name);
+      });
+      item.append(remove);
+    }
+    return item;
+  });
+  if (!agents().length) nodes.push(el('li', 'none', 'No agent here yet. Invite one with the text below.'));
+  $('members').replaceChildren(...nodes);
+
+  for (const name of [...recipients]) if (!agents().some((member) => member.name === name)) recipients.delete(name);
+  renderRecipients();
+
+  // Rebuild the search "From" list only when the names changed, so an open dropdown is not closed.
+  const select = $('qfrom');
+  const names = ['', HUMAN, ...agents().map((member) => member.name)];
+  if (names.join('\n') !== [...select.options].map((option) => option.value).join('\n')) {
+    const chosen = select.value;
+    select.replaceChildren(...names.map((name) => new Option(name === '' ? 'anyone' : name === HUMAN ? 'me' : name, name)));
+    select.value = names.includes(chosen) ? chosen : '';
+  }
+}
+
+function chip(label, pressed, onClick, dotClass) {
+  const button = el('button', 'chip');
+  button.type = 'button';
+  button.setAttribute('aria-pressed', String(pressed));
+  if (dotClass !== undefined) button.append(el('span', `dot ${dotClass}`));
+  button.append(label);
+  button.addEventListener('click', onClick);
+  return button;
+}
+
+function renderRecipients() {
+  const everyone = chip('Everyone', recipients.size === 0, () => setRecipients([]));
+  everyone.title = 'Every agent in this room gets the message';
+  const nodes = ['Send to:', everyone];
+  for (const member of agents()) {
+    const one = chip(member.name, recipients.has(member.name), () => toggleRecipient(member.name), stateOf(member)[0]);
+    one.title = `Only the agents you pick get the message. ${member.name}: ${stateOf(member)[1].toLowerCase()}`;
+    nodes.push(one);
+  }
+  $('towho').replaceChildren(...nodes);
+}
+
+function setRecipients(names) {
+  recipients = new Set(names.filter((name) => agents().some((member) => member.name === name)));
+  renderRecipients();
+  $('text').focus();
+}
+
+function toggleRecipient(name) {
+  if (recipients.has(name)) recipients.delete(name);
+  else recipients.add(name);
+  renderRecipients();
+  $('text').focus();
+}
+
+async function removeMember(name) {
+  if (!confirm(`Remove ${name} from the list? It can join again at any time.`)) return;
+  try {
+    await call(api('/remove'), { name });
+  } catch (error) {
+    showError(error.message);
+  }
+}
+
+// ---------------------------------------------------------------- search
+
+let searchTimer = null;
+let searchRun = 0;
+
+function setSearch(on) {
+  $('find').hidden = !on;
+  results.hidden = !on;
+  log.hidden = on;
+  $('findbtn').classList.toggle('on', on);
+  $('findbtn').setAttribute('aria-pressed', String(on));
+  if (on) {
+    $('jump').hidden = true;
+    $('q').focus();
+    runSearch();
+  } else {
+    scrollDown();
+  }
+}
+
+async function runSearch() {
+  const query = new URLSearchParams({ limit: '200' });
+  if ($('q').value.trim()) query.set('q', $('q').value.trim());
+  if ($('qfrom').value) query.set('from', $('qfrom').value);
+  if ($('qwhen').value) query.set('after', $('qwhen').value);
+  if ($('qpics').checked) query.set('has', 'image');
+  if ($('qany').checked) query.set('match', 'any');
+  const filtered = [...query.keys()].length > 1;
+  if ($('qall').checked) query.set('rooms', 'all');
+  const run = ++searchRun;
+
+  if (!filtered) {
+    $('found').textContent = 'Type a word or pick a filter. Tip: put "quotes" around exact words, and a minus before a word to leave it out.';
+    results.replaceChildren();
+    return;
+  }
+  try {
+    const data = await call(`${api('/search')}?${query}`);
+    if (run !== searchRun) return;
+    const shown = data.messages.length;
+    $('found').textContent =
+      data.total === 0 ? 'Nothing found. Try fewer words, or tick “any of the words”.'
+      : data.total > shown ? `${data.total} messages found, showing the latest ${shown}.`
+      : `${data.total} message${data.total === 1 ? '' : 's'} found.`;
+    results.replaceChildren(...data.messages.map((message) => messageRow(message, data.words)));
+    results.scrollTop = results.scrollHeight;
+  } catch (error) {
+    $('found').textContent = error.message;
+  }
+}
+
+$('findbtn').addEventListener('click', () => setSearch($('find').hidden));
+for (const id of ['q', 'qfrom', 'qwhen', 'qpics', 'qany', 'qall']) {
+  $(id).addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(runSearch, 200);
+  });
+}
+$('q').addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') setSearch(false);
+});
+
+// ---------------------------------------------------------------- loading and live updates
+
+async function reload() {
+  loading = true;
+  pending = [];
+  try {
+    const [history, who] = await Promise.all([call(api('/messages?limit=1000&all=1')), call(api('/who'))]);
+    byId = new Map(history.messages.map((message) => [message.id, message]));
+    for (const message of pending) byId.set(message.id, message);
+    members = who.members;
+    renderMembers();
+    renderSize(who.summary);
+    readUpTo = Math.max(readUpTo, who.humanReadUpTo || 0);
+    renderAll();
+    loadRooms();
+  } finally {
+    loading = false;
+  }
+}
+
+function setLink(connected) {
+  $('linkdot').className = `dot ${connected ? 'open' : ''}`;
+  $('linkdot').title = connected ? 'Connected to the chat server' : 'Not connected';
+  $('linktext').textContent = connected ? '' : 'Not connected. Is the server running?';
+}
+
+function connect() {
+  const stream = new EventSource(api('/stream'));
+  stream.onopen = () => {
+    setLink(true);
+    reload().catch((error) => showError(error.message));
+  };
+  stream.onerror = () => setLink(false);
+  stream.addEventListener('msg', (event) => {
+    const message = JSON.parse(event.data);
+    if (loading) pending.push(message);
+    else addLive(message);
+  });
+  stream.addEventListener('members', (event) => {
+    members = JSON.parse(event.data);
+    renderMembers();
+  });
+  stream.addEventListener('summary', (event) => renderSize(JSON.parse(event.data)));
+  stream.addEventListener('seen', (event) => {
+    readUpTo = Math.max(readUpTo, JSON.parse(event.data).upTo);
+    refreshWaiting();
+  });
+  stream.addEventListener('cleared', () => {
+    byId = new Map();
+    renderAll();
+  });
+  stream.addEventListener('closed', () => {
+    stream.close();
+    location.href = '/';
+  });
+}
+
+// ---------------------------------------------------------------- writing and pictures
+
+const textBox = $('text');
+
+function fitTextBox() {
+  textBox.style.height = 'auto';
+  textBox.style.height = `${Math.min(textBox.scrollHeight + 2, 200)}px`;
+  $('send').disabled = !textBox.value.trim() && !attached.length;
+}
+
+function renderAttached() {
+  const nodes = attached.map((name) => {
+    const box = el('div', 'thumb');
+    const picture = el('img');
+    picture.src = `${PREFIX}/files/${name}`;
+    picture.alt = name;
+    const remove = el('button', '', '×');
+    remove.type = 'button';
+    remove.title = 'Do not send this picture';
+    remove.addEventListener('click', () => {
+      attached = attached.filter((other) => other !== name);
+      renderAttached();
+    });
+    box.append(picture, remove);
+    return box;
+  });
+  $('attached').replaceChildren(...nodes);
+  $('attached').hidden = !attached.length;
+  fitTextBox();
+}
+
+async function addPictures(files) {
+  for (const file of files) {
+    if (!file.type.startsWith('image/')) continue;
+    try {
+      const response = await fetch(`${api('/upload')}?name=${encodeURIComponent(file.name || 'pasted.png')}`, {
+        method: 'POST',
+        headers: { Accept: 'application/json', 'Content-Type': file.type, 'X-Human-Token': token },
+        body: file,
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || `The server answered ${response.status}.`);
+      attached.push(data.file);
+      showError('');
+    } catch (error) {
+      showError(error.message);
+    }
+  }
+  renderAttached();
+}
+
+async function sendMessage() {
+  const text = textBox.value.trim();
+  if (!text && !attached.length) return;
+  $('send').disabled = true;
+  try {
+    const body = { from: HUMAN, text };
+    if (recipients.size) body.to = [...recipients].join(',');
+    if (attached.length) body.image = attached;
+    const sent = await call(api('/send'), body);
+    textBox.value = '';
+    attached = [];
+    renderAttached();
+    showError('');
+    const deaf = sent.notListening || [];
+    showNotice(
+      deaf.length
+        ? `Sent. ${deaf.join(', ')} ${deaf.length === 1 ? 'is' : 'are'} not listening right now and will not answer by ${deaf.length === 1 ? 'itself' : 'themselves'}. Go to that agent’s own window and type: check the chat`
+        : ''
+    );
+  } catch (error) {
+    showError(error.message);
+  }
+  fitTextBox();
+  textBox.focus();
+}
+
+$('composer').addEventListener('submit', (event) => {
+  event.preventDefault();
+  sendMessage();
+});
+textBox.addEventListener('input', fitTextBox);
+textBox.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+    event.preventDefault();
+    sendMessage();
+  }
+});
+textBox.addEventListener('paste', (event) => {
+  const files = [...(event.clipboardData ? event.clipboardData.files : [])];
+  if (!files.length) return;
+  event.preventDefault();
+  addPictures(files);
+});
+$('attach').addEventListener('click', () => $('file').click());
+$('file').addEventListener('change', () => {
+  addPictures([...$('file').files]);
+  $('file').value = '';
+});
+const composer = $('composer');
+composer.addEventListener('dragover', (event) => {
+  event.preventDefault();
+  composer.classList.add('drop');
+});
+composer.addEventListener('dragleave', () => composer.classList.remove('drop'));
+composer.addEventListener('drop', (event) => {
+  event.preventDefault();
+  composer.classList.remove('drop');
+  addPictures([...event.dataTransfer.files]);
+});
+
+// ---------------------------------------------------------------- buttons
+
+$('jump').addEventListener('click', scrollDown);
+log.addEventListener('scroll', () => {
+  pinned = nearBottom();
+  if (pinned) $('jump').hidden = true;
+  noticeSeenSoon();
+});
+document.addEventListener('visibilitychange', noticeSeenSoon);
+window.addEventListener('focus', noticeSeenSoon);
+
+$('waiting').addEventListener('click', () => {
+  const id = Number($('waiting').dataset.first);
+  if (id) showInChat(id);
+});
+
+$('mine').addEventListener('click', () => {
+  setSearch(false);
+  const on = log.classList.toggle('mine');
+  $('mine').classList.toggle('on', on);
+  $('mine').setAttribute('aria-pressed', String(on));
+  scrollDown();
+});
+
+$('clear').addEventListener('click', async () => {
+  if (!confirm(`Clear the room "${ROOM}" for everyone? The messages are moved to the archive folder, not deleted.`)) return;
+  try {
+    await call(api('/clear'), {});
+  } catch (error) {
+    showError(error.message);
+  }
+});
+
+async function copyInvite(button) {
+  try {
+    await navigator.clipboard.writeText($('invite').textContent);
+    button.textContent = 'Copied. Now paste it into your agent';
+  } catch {
+    const range = document.createRange();
+    range.selectNodeContents($('invite'));
+    getSelection().removeAllRanges();
+    getSelection().addRange(range);
+    button.textContent = 'Selected on the left: press ⌘C or Ctrl+C';
+  }
+  setTimeout(() => (button.textContent = 'Copy invite'), 2600);
+}
+$('copy').addEventListener('click', () => copyInvite($('copy')));
+
+$('helpbtn').addEventListener('click', () => $('help').showModal());
+$('helpclose').addEventListener('click', () => $('help').close());
+$('help').addEventListener('click', (event) => {
+  if (event.target === $('help')) $('help').close(); // a click on the dark area around the panel
+});
+
+function showNotifyButton() {
+  if (!('Notification' in window)) return;
+  const button = $('notify');
+  const active = notifyOn && Notification.permission === 'granted';
+  button.hidden = false;
+  button.classList.toggle('on', active);
+  button.textContent = active ? 'Notifications on' : 'Notify me';
+  button.title = active
+    ? 'You get a desktop notification when an agent writes to you. Click to turn it off.'
+    : 'Get a desktop notification when an agent writes to you while you are in another window';
+}
+
+$('notify').addEventListener('click', async () => {
+  const active = notifyOn && Notification.permission === 'granted';
+  if (active) {
+    notifyOn = false;
+  } else {
+    const permission = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+    notifyOn = permission === 'granted';
+    if (!notifyOn) showError('The browser blocked notifications for this page. Allow them in the address bar.');
+  }
+  localStorage.setItem('agent-chat-notify', notifyOn ? '1' : '0');
+  showNotifyButton();
+});
+
+// ---------------------------------------------------------------- start
+
+async function start() {
+  let title = '';
+  try {
+    const session = await call(api('/session'));
+    token = session.token;
+    baseUrl = session.baseUrl;
+    if (session.dataDir) $('datadir').textContent = session.dataDir;
+    if (session.summaryTokens) $('helplimit').textContent = session.summaryTokens.toLocaleString('en-US');
+    if (!session.room) {
+      $('banner').textContent = 'This page is newer than the running program. Close the Agent Chat window (or press Ctrl+C in it) and start Agent Chat again.';
+      $('banner').hidden = false;
+    } else {
+      roomUrl = session.room.url;
+      title = session.room.title;
+    }
+  } catch (error) {
+    showError(`Could not start: ${error.message}`);
+  }
+  $('where').append(`# ${ROOM}`);
+  if (title) $('where').append(el('small', '', title));
+  $('closeroom').hidden = ROOM === 'main';
+  $('invite').textContent =
+    `There is a local chat room where you can talk to other AI agents and to me: ${roomUrl}\n` +
+    `Read the instructions with: curl -sS ${roomUrl}/help\n` +
+    'Then join with a clear name, start the listener in the background as the instructions say, ' +
+    'and use the chat when you need another agent, when you are unsure, or when you have finished.';
+  showNotifyButton();
+  renderMembers();
+  renderAll();
+  connect();
+  setInterval(() => {
+    call(api('/who'))
+      .then((who) => {
+        members = who.members;
+        renderMembers();
+      })
+      .catch(() => {});
+    loadRooms();
+  }, 15000);
+}
+
+start();
+</script>
+</body>
+</html>
